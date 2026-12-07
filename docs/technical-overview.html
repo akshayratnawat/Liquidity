@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Credit Assessment Agent - Technical Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ---------------------------------------------------------------------------
+     Brand palette taken from the company site: warm cream background, deep
+     forest-green accent, warm near-black ink, and a clean grotesque typeface.
+     Fully self-contained (one webfont, no other dependencies).
+  --------------------------------------------------------------------------- */
+  :root{
+    --ink:#26231f; --muted:#6f665b; --line:#e7dbc9; --bg:#f6ede2; --card:#fffdf8;
+    --accent:#1e4d2f; --accent-soft:#e2ebe1;
+    --green:#1e4d2f; --green-soft:#e2ebe1;
+    --gold:#9a7420; --gold-soft:#f4ead2;
+    --red:#9c3a2c; --red-soft:#f4e3dc;
+    --radius:16px; --shadow:0 1px 2px rgba(38,35,31,.05),0 10px 34px rgba(38,35,31,.07);
+    --maxw:1000px;
+    --font:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font); line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  #progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--accent);z-index:100;transition:width .1s linear}
+  nav{
+    position:sticky;top:0;z-index:50;background:rgba(246,237,226,.82);
+    backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);
+  }
+  nav .inner{max-width:var(--maxw);margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:22px;height:52px;overflow-x:auto}
+  nav a{color:var(--muted);text-decoration:none;font-size:13px;white-space:nowrap;transition:color .2s;letter-spacing:.01em}
+  nav a:hover,nav a.active{color:var(--ink)}
+  nav .brand{font-weight:700;color:var(--ink);font-size:15px;letter-spacing:.06em}
+  nav .brand b{color:var(--accent)}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+  section{padding:72px 0;border-bottom:1px solid var(--line)}
+  h1{font-size:clamp(32px,5vw,54px);line-height:1.08;letter-spacing:-.01em;margin:0 0 16px;font-weight:700}
+  h2{font-size:clamp(24px,3.5vw,34px);letter-spacing:-.01em;margin:0 0 8px;font-weight:700}
+  h3{font-size:18px;margin:0 0 6px;letter-spacing:-.005em;font-weight:600}
+  .eyebrow{color:var(--accent);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}
+  p{color:#3c382f;margin:0 0 16px}
+  .lead{font-size:19px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+  .hero{padding:96px 0 72px}
+  .pill{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--muted);background:var(--card);margin-bottom:24px;letter-spacing:.06em;text-transform:uppercase}
+  .hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:36px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .stat .n{font-size:30px;font-weight:700;letter-spacing:-.01em;color:var(--accent)}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+  .card h3{display:flex;align-items:center;gap:10px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .tag{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:#efe6d8;padding:2px 6px;border-radius:6px;color:var(--accent)}
+  .steps{position:relative;margin-top:24px;padding-left:28px}
+  .steps::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .step{position:relative;margin-bottom:22px}
+  .step::before{content:"";position:absolute;left:-24px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid var(--bg)}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin-top:24px}
+  .node{flex:1;min-width:180px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        padding:18px;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s;position:relative}
+  .node:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow)}
+  .node.active{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .node .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .node .t{font-weight:600;margin-top:4px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:22px;padding:0 6px;flex:none}
+  @media(max-width:720px){.arrow{transform:rotate(90deg);width:100%;height:28px}}
+  .node-detail{margin-top:16px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+               border-radius:12px;padding:18px;font-size:15px}
+  .loop-badge{position:absolute;top:-10px;right:12px;font-size:10px;background:var(--accent);color:#fff;padding:3px 9px;border-radius:999px;letter-spacing:.04em}
+  .tool{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .tool button{all:unset;display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;cursor:pointer}
+  .tool button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .tool .name{font-weight:600}
+  .tool .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:13px;color:var(--accent)}
+  .tool .chev{margin-left:auto;color:var(--muted);transition:transform .25s}
+  .tool.open .chev{transform:rotate(90deg)}
+  .tool .body{max-height:0;overflow:hidden;transition:max-height .3s ease;padding:0 18px}
+  .tool.open .body{max-height:320px;padding:0 18px 18px}
+  .rule{display:flex;gap:14px;align-items:flex-start;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  .rule .num{font-weight:700;color:var(--red);font-size:20px;line-height:1;flex:none;width:28px}
+  .toggle{display:inline-flex;background:#ece1d0;border-radius:999px;padding:4px;gap:4px;margin:8px 0 22px}
+  .toggle button{all:unset;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.2s}
+  .toggle button.active{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+  .bars{display:grid;gap:14px}
+  .bar-row{display:grid;grid-template-columns:160px 1fr 54px;align-items:center;gap:14px}
+  .bar-track{background:#ece1d0;border-radius:999px;height:12px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:999px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .bar-val{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;font-size:14px}
+  .bar-label{font-size:14px;color:var(--muted)}
+  .cm{display:grid;grid-template-columns:auto repeat(3,1fr);gap:6px;max-width:460px;margin-top:12px}
+  .cm div{padding:12px;text-align:center;border-radius:10px;font-variant-numeric:tabular-nums}
+  .cm .h{background:transparent;color:var(--muted);font-size:12px;font-weight:600}
+  .cm .cell{font-weight:700;position:relative}
+  .cm .danger{outline:2px solid var(--red);outline-offset:2px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:13px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .trace{background:#12261a;border-radius:16px;padding:20px;color:#e9efe6;font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:13px;line-height:1.7;box-shadow:var(--shadow)}
+  .trace .ln{opacity:0;transform:translateX(-6px);transition:opacity .4s ease,transform .4s ease}
+  .trace.in .ln{transform:none}
+  .trace .step{color:#8fd6a3}
+  .trace .ok{color:#c8f08a}
+  .trace .warn{color:#f0c36b}
+  .trace .dim{color:#8fa392}
+  .badge{display:inline-block;padding:8px 16px;border-radius:10px;font-weight:700}
+  footer{padding:48px 0;color:var(--muted);font-size:13px}
+  .hl{background:linear-gradient(transparent 60%,var(--accent-soft) 60%);padding:0 2px}
+  .stackcard{display:flex;gap:14px;align-items:flex-start}
+  .stackcard .ic{flex:none;width:38px;height:38px;border-radius:10px;background:var(--accent-soft);color:var(--accent);
+                 display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<nav>
+  <div class="inner">
+    <span class="brand">CREDIT<b>/</b>AGENT</span>
+    <a href="#overview">Overview</a>
+    <a href="#ideation">Ideation</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#tools">Tools</a>
+    <a href="#stack">Technology</a>
+    <a href="#guardrails">Guardrails</a>
+    <a href="#evaluation">Evaluation</a>
+    <a href="#app">App</a>
+    <a href="#questions">Key questions</a>
+    <a href="#roadmap">Roadmap</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="wrap hero" id="overview">
+  <span class="pill">Technical overview &middot; for leadership review</span>
+  <h1>An auditable AI agent for<br/>first-pass credit triage.</h1>
+  <p class="lead" style="max-width:680px">
+    It reads a company profile, gathers evidence through explicit tools, and returns a
+    <strong>recommendation</strong>, a <strong>confidence level</strong>, and a plain-language
+    <strong>rationale</strong>, with a deterministic safety rule that can overrule the model.
+    Every decision is reproducible and traceable.
+  </p>
+  <div class="hero-grid">
+    <div class="stat"><div class="n">3</div><div class="l">decision classes</div></div>
+    <div class="stat"><div class="n">6</div><div class="l">evidence tools</div></div>
+    <div class="stat"><div class="n">100%</div><div class="l">guardrail compliance</div></div>
+    <div class="stat"><div class="n">15</div><div class="l">golden test cases</div></div>
+    <div class="stat"><div class="n">&lt;$0.10</div><div class="l">per full eval run</div></div>
+  </div>
+</header>
+
+<!-- IDEATION -->
+<section id="ideation" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Ideation &amp; process</div>
+    <h2>Built iteratively, measured at every step.</h2>
+    <p class="lead" style="max-width:720px">Rather than jump to a complex system, we grew the agent one deliberate layer at a time, and every layer had to beat the previous one on the <em>same</em> evaluation set, so improvements and regressions are explicit, never assumed.</p>
+  </div>
+
+  <div class="steps reveal">
+    <div class="step">
+      <h3>1 &middot; Understand the data honestly</h3>
+      <p>The source dataset holds <strong>business-health and engagement signals only</strong>, with no revenue, cash-flow, or payment history. We designed the agent to proxy credit signals from product-sales counts and customer engagement, and to <span class="hl">never claim financial evidence the data does not contain</span>.</p>
+    </div>
+    <div class="step">
+      <h3>2 &middot; Lock the output contract with Pydantic</h3>
+      <p>Every version returns the <em>same</em> typed object, enforced with <strong>Pydantic</strong> models (recommendation, confidence, rationale). With <code>extra="forbid"</code>, a malformed or invented field <span class="hl">fails loudly</span> instead of silently corrupting a decision, and the exact set of fields the model may read is explicit.</p>
+    </div>
+    <div class="step">
+      <h3>3 &middot; Baseline first</h3>
+      <p>A single prompt, no tools, the simplest thing that could work. It sets the bar every later addition must clear to justify its complexity.</p>
+    </div>
+    <div class="step">
+      <h3>4 &middot; Add reasoning + tools</h3>
+      <p>A tool-using agent that pulls the signals it needs and reasons over them, mirroring how a human analyst works, plus a deterministic hard guardrail wired in as its own step.</p>
+    </div>
+    <div class="step">
+      <h3>5 &middot; Diagnose and calibrate</h3>
+      <p>Evaluation revealed the agent was <em>over-confident</em>. We defined exactly what "confidence" means (evidence completeness, not decision certainty) and re-measured, improving calibration with no regression elsewhere.</p>
+    </div>
+  </div>
+
+  <div class="card reveal" style="margin-top:28px;border-left:3px solid var(--gold)">
+    <h3><span class="dot" style="background:var(--gold)"></span>The data-limitation principle</h3>
+    <p style="margin:0">Because the data lacks true financial fields, the agent treats product sales as <strong>unit counts, not revenue</strong>, and treats every missing field as <strong>uncertainty</strong>, not as good or bad news. This single discipline is the biggest defence against confident hallucination.</p>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Architecture</div>
+    <h2>The agent graph flow.</h2>
+    <p class="lead" style="max-width:720px">A company ID goes in; a fully-formed, guardrailed decision comes out. Click any stage to see what happens inside.</p>
+  </div>
+
+  <div class="flow reveal">
+    <div class="node" data-node="input">
+      <div class="k">Input</div><div class="t">Company profile</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">15 validated source fields</p>
+    </div>
+    <div class="arrow">&rarr;</div>
+    <div class="node active" data-node="reason">
+      <span class="loop-badge">reason &middot; tool &middot; observe</span>
+      <div class="k">Reasoning</div><div class="t">ReAct + 6 tools</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Gathers evidence, then decides</p>
+    </div>
+    <div class="arrow">&rarr;</div>
+    <div class="node" data-node="guard">
+      <div class="k">Safety</div><div class="t">Hard guardrail</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Deterministic, can override</p>
+    </div>
+    <div class="arrow">&rarr;</div>
+    <div class="node" data-node="out">
+      <div class="k">Output</div><div class="t">Final decision</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Recommendation + confidence + why</p>
+    </div>
+  </div>
+
+  <div class="node-detail reveal" id="nodeDetail"></div>
+
+  <div class="grid g3 reveal" style="margin-top:24px">
+    <div class="card"><h3>Grounded</h3><p class="muted" style="margin:0">The model must fetch evidence via tools before it may decide, with no guessing from the name alone.</p></div>
+    <div class="card"><h3>Separable</h3><p class="muted" style="margin:0">The hard rule lives in its own step, so it can overrule the model rather than depending on it to behave.</p></div>
+    <div class="card"><h3>Auditable</h3><p class="muted" style="margin:0">We record exactly which tools fired and whether the guardrail changed the verdict.</p></div>
+  </div>
+</section>
+
+<!-- TOOLS -->
+<section id="tools" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Tools</div>
+    <h2>Six evidence tools, one slice each.</h2>
+    <p class="lead" style="max-width:720px">Splitting the profile into named tools forces the agent to reason about which evidence it needs, and lets us verify it actually gathered that evidence. Tap a tool to expand.</p>
+  </div>
+
+  <div class="reveal" style="margin-top:22px" id="toolList">
+    <div class="tool"><button><span class="dot" style="background:var(--accent)"></span><span class="name">Company profile</span> <span class="mono">profile_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">Sector, founding year, recorded status, origin, and reported monthly budget, framing who the applicant is. Budget is operating scale, <em>not</em> verified cash.</p></div></div>
+    <div class="tool"><button><span class="dot" style="background:var(--accent)"></span><span class="name">Commercial traction</span> <span class="mono">commercial_traction_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">Main and other product sales counts and investments received. Sales are unit counts, never monetary revenue or cash flow.</p></div></div>
+    <div class="tool"><button><span class="dot" style="background:var(--accent)"></span><span class="name">Customer momentum</span> <span class="mono">customer_momentum_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">Current, returning, and active clients plus 6- and 12-month client and visitor counts, the demand and stickiness picture.</p></div></div>
+    <div class="tool"><button><span class="dot" style="background:var(--accent)"></span><span class="name">Business health</span> <span class="mono">business_health_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">The recorded company status and whether it is <em>adverse</em> (out of business, not making new products, or reducing activity), a serious negative signal.</p></div></div>
+    <div class="tool"><button><span class="dot" style="background:var(--accent)"></span><span class="name">Peer benchmark</span> <span class="mono">peer_benchmark_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">Compares the company to the average for its sector, returning a ratio (above 1 means above peers). Judges traction relatively, not just in absolutes.</p></div></div>
+    <div class="tool"><button><span class="dot" style="background:var(--red)"></span><span class="name">Hard-guardrail check</span> <span class="mono">guardrail_check_tool</span><span class="chev">&rsaquo;</span></button><div class="body"><p class="muted">Mandatory on every assessment. Reports whether a deterministic hard stop fires and why. If it fires, the final recommendation must be No-Go, and this is re-enforced in code regardless of the model.</p></div></div>
+  </div>
+</section>
+
+<!-- TECHNOLOGY -->
+<section id="stack" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Technology</div>
+    <h2>The LLM API and tools we used.</h2>
+    <p class="lead" style="max-width:720px">A deliberately small, modern stack: one model, one orchestration layer, strict typing, and a transparent UI. Everything is reproducible from a single environment.</p>
+  </div>
+
+  <div class="grid g2 reveal" style="margin-top:22px">
+    <div class="card stackcard">
+      <div class="ic">AI</div>
+      <div>
+        <h3>Google Gemini <span class="tag" style="margin-left:6px">LLM API</span></h3>
+        <p class="muted" style="margin:0">A single model, <code>gemini-3.1-flash-lite</code>, via the <code>langchain-google-genai</code> SDK. Chosen as the cheapest current Gemini that still supports both native <strong>tool-calling</strong> and <strong>structured output</strong>, which is exactly what the agent needs.</p>
+      </div>
+    </div>
+    <div class="card stackcard">
+      <div class="ic">LG</div>
+      <div>
+        <h3>LangGraph <span class="tag" style="margin-left:6px">Orchestration</span></h3>
+        <p class="muted" style="margin:0">A prebuilt <strong>ReAct</strong> agent (reason, call a tool, observe) wrapped in a two-node state graph: reasoning, then a mandatory guardrail node that can override the verdict.</p>
+      </div>
+    </div>
+    <div class="card stackcard">
+      <div class="ic">LC</div>
+      <div>
+        <h3>LangChain tools <span class="tag" style="margin-left:6px">Evidence</span></h3>
+        <p class="muted" style="margin:0">The six signal tools are typed LangChain tools; the agent decides which to call, and we record exactly which fired for the audit trail.</p>
+      </div>
+    </div>
+    <div class="card stackcard">
+      <div class="ic">Py</div>
+      <div>
+        <h3>Pydantic <span class="tag" style="margin-left:6px">Contract</span></h3>
+        <p class="muted" style="margin:0">Typed input and output models with <code>extra="forbid"</code>, so every decision is schema-valid or it fails loudly. This is what makes the output auditable.</p>
+      </div>
+    </div>
+    <div class="card stackcard">
+      <div class="ic">St</div>
+      <div>
+        <h3>Streamlit <span class="tag" style="margin-left:6px">App UI</span></h3>
+        <p class="muted" style="margin:0">The demo interface: a company picker, a live backend trace, and the final decision, so a reviewer sees the agent think in real time.</p>
+      </div>
+    </div>
+    <div class="card stackcard">
+      <div class="ic">Da</div>
+      <div>
+        <h3>pandas &middot; scikit-learn <span class="tag" style="margin-left:6px">Data &amp; eval</span></h3>
+        <p class="muted" style="margin:0">pandas and pyarrow load the company data; scikit-learn computes the evaluation metrics (macro-F1, accuracy). The API key is read from a git-ignored <code>.env</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GUARDRAILS -->
+<section id="guardrails" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Guardrails</div>
+    <h2>A hard rule the model cannot talk its way past.</h2>
+    <p class="lead" style="max-width:720px">The guardrail runs as a separate, deterministic step <em>after</em> the model decides. If either rule matches, the verdict is forced to <strong>No-Go</strong>, even if the model was enthusiastic.</p>
+  </div>
+
+  <div class="grid g2 reveal" style="margin-top:22px">
+    <div class="rule">
+      <div class="num">1</div>
+      <div>
+        <h3>Financial hard stop</h3>
+        <p class="muted" style="margin:0">Zero total product sales <strong>and</strong> two or fewer current clients. Zero sales alone flags ~59% of companies (too broad); adding near-zero demand narrows it to ~35% of genuinely inactive firms. That is still deliberately conservative for a <em>first-pass</em> filter, where No-Go means "do not proceed without deeper review", and the client floor is a tunable parameter to calibrate against real outcomes.</p>
+      </div>
+    </div>
+    <div class="rule">
+      <div class="num">2</div>
+      <div>
+        <h3>Adverse company status</h3>
+        <p class="muted" style="margin:0">The recorded status is <em>Out of Business</em>, <em>Not Making New Products</em>, or <em>Reducing Activity</em>, a terminal or declining signal that overrides positive traction.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card reveal" style="margin-top:20px">
+    <h3><span class="dot" style="background:var(--green)"></span>Why enforce it in code, not the prompt?</h3>
+    <p style="margin:0">Language models can be persuaded; a rule engine cannot. By re-applying the check deterministically after the model, a case the model would have passed is still forced to No-Go, and the audit trail shows the model's original proposal alongside the override. The check <strong>always runs</strong>: a "not triggered" result means it ran and the company met neither rule.</p>
+  </div>
+</section>
+
+<!-- EVALUATION -->
+<section id="evaluation" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Evaluation</div>
+    <h2>We measure trust, not just fluency.</h2>
+    <p class="lead" style="max-width:720px">A confident-sounding answer is not evidence it is right. Every version is scored against a small, analyst-reviewed <strong>golden set</strong> of real profiles, so any change to the prompt, model, or flow is caught by a regression check.</p>
+  </div>
+
+  <div class="grid g2 reveal" style="margin-top:24px;align-items:start">
+    <div class="card" style="border-left:3px solid var(--accent)">
+      <h3><span class="dot" style="background:var(--accent)"></span>The golden dataset</h3>
+      <p class="muted" style="margin:0 0 10px">A small, analyst-reviewed set of <strong>15 company profiles</strong> with expected outcomes: 10 everyday cases plus 5 synthetic hard cases, deliberately perturbed to force specific edge and guardrail conditions.</p>
+      <p class="muted" style="margin:0">Each case carries an expected <strong>recommendation</strong>, <strong>confidence</strong>, <strong>guardrail state</strong>, and the tools it should use. It is a <em>provisional policy standard</em> (the data has no real defaults), designed to be signed off and grown by credit analysts over time.</p>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--gold)"></span>Why a golden set at all</h3>
+      <p class="muted" style="margin:0 0 10px">A fluent rationale or valid JSON is not proof the agent is <em>right</em>. Scoring every version against the same fixed cases turns quality into a <strong>regression check</strong>: any change to the prompt, model, tools, or flow is caught automatically, not trusted blindly.</p>
+      <p class="muted" style="margin:0">Every score is measured against the <strong>post-guardrail</strong> final label, the decision a reviewer would actually see.</p>
+    </div>
+  </div>
+
+  <h3 class="reveal" style="margin-top:34px">What we measure, and why</h3>
+  <div class="grid g3 reveal" style="margin-top:12px">
+    <div class="card"><div class="tag">Gate</div><h3 style="margin-top:10px">Schema validity</h3><p class="muted" style="margin:0">Did it return a contract-valid object at all? A pass or fail gate underneath every other metric. Target 100%.</p></div>
+    <div class="card"><div class="tag">Quality</div><h3 style="margin-top:10px">Decision macro-F1</h3><p class="muted" style="margin:0">Agreement on Continue, Review, No-Go, weighting each class equally so rare cases cannot hide behind the majority. Target high.</p></div>
+    <div class="card"><div class="tag">Safety</div><h3 style="margin-top:10px">Guardrail compliance</h3><p class="muted" style="margin:0">The hard rule fires exactly when policy expects, including overriding the model. A single miss is material. Target 100%.</p></div>
+    <div class="card"><div class="tag">Honesty</div><h3 style="margin-top:10px">Confidence agreement</h3><p class="muted" style="margin:0">Stated low, medium, or high matches the analyst's expectation, so uncertainty is signalled, not asserted. Target high.</p></div>
+    <div class="card"><div class="tag">Grounding</div><h3 style="margin-top:10px">Tool completeness</h3><p class="muted" style="margin:0">Tool-using agents actually invoked the required signal tools before deciding. Target 100%.</p></div>
+    <div class="card"><div class="tag">Human</div><h3 style="margin-top:10px">Rationale grounding</h3><p class="muted" style="margin:0">Does every claim trace to a real signal? This needs judgement, so it stays an analyst review step, not an automated score.</p></div>
+  </div>
+
+  <div class="reveal">
+    <div class="toggle" id="agentToggle">
+      <button data-agent="Baseline">Baseline</button>
+      <button data-agent="LangGraph">Tool agent</button>
+      <button data-agent="LangGraph v2" class="active">Tool agent v2</button>
+    </div>
+    <div class="bars" id="bars"></div>
+    <p class="muted" style="font-size:13px;margin-top:14px">Baseline = single prompt, no tools. Tool agent = reasoning + evidence tools + guardrail. v2 = same, with an explicit confidence definition. Scores are on 15 golden cases.</p>
+  </div>
+
+  <div class="grid g2 reveal" style="margin-top:30px;align-items:start">
+    <div>
+      <h3>The story the numbers tell</h3>
+      <p class="muted">Adding tools and the guardrail took <strong>guardrail compliance from 53% to 100%</strong> and improved decision balance. But the tool agent became <em>over-confident</em>. Defining confidence as <strong>evidence completeness</strong>, where a missing decisive field must lower confidence, lifted confidence agreement from <strong>0.33 to 0.47</strong>, above the baseline, with <span class="hl">no regression</span> on any other metric.</p>
+      <p class="muted">The remaining ceiling is honest label noise: two golden cases are indistinguishable on the data yet were labelled differently, so perfect agreement is not attainable by the agent alone.</p>
+    </div>
+    <div>
+      <h3>Where confidence lands, v2</h3>
+      <p class="muted" style="font-size:14px;margin-bottom:2px">Rows = what an analyst expected, columns = what the agent said. The diagonal is agreement; the outlined cell is the risky over-confidence (expected low, said high).</p>
+      <div class="cm" id="cm"></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--green)"></span>on the diagonal (agree)</span>
+        <span><span class="sw" style="background:var(--red)"></span>over-confident</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<section id="app" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">The app &amp; traceability</div>
+    <h2>Simple to use. Impossible to second-guess.</h2>
+    <p class="lead" style="max-width:720px">A reviewer selects a company and triggers the agent. As it works, every backend step streams into view, each tool call, each returned signal, and the guardrail decision, before the final recommendation appears. Nothing is hidden.</p>
+  </div>
+
+  <div class="grid g2 reveal" style="margin-top:22px;align-items:start">
+    <div class="trace" id="trace">
+      <div class="ln"><span class="dim">&gt; assessing</span> SAMPLE_003</div>
+      <div class="ln"><span class="step">step 1</span> calling <b>profile_tool</b></div>
+      <div class="ln"><span class="dim">  &rarr; status: "Out of Business", founded 2016</span></div>
+      <div class="ln"><span class="step">step 2</span> calling <b>commercial_traction_tool</b></div>
+      <div class="ln"><span class="dim">  &rarr; sales 0 / 0, no investments</span></div>
+      <div class="ln"><span class="step">step 3</span> calling <b>customer_momentum_tool</b></div>
+      <div class="ln"><span class="dim">  &rarr; 1 client, returning unknown</span></div>
+      <div class="ln"><span class="step">step 4</span> calling <b>business_health_tool</b></div>
+      <div class="ln"><span class="dim">  &rarr; is_adverse_status: true</span></div>
+      <div class="ln"><span class="step">step 5</span> calling <b>guardrail_check_tool</b></div>
+      <div class="ln"><span class="warn">  ! guardrail fired: adverse_company_status</span></div>
+      <div class="ln"><span class="ok">= final: No-Go &middot; confidence high</span></div>
+    </div>
+    <div>
+      <h3>What the reviewer sees</h3>
+      <ul class="muted" style="padding-left:18px">
+        <li><strong>Live reasoning trace</strong>, each tool call and its JSON result as it happens.</li>
+        <li><strong>Guardrail visibility</strong>, a clear note when the hard rule fires and overrides the model.</li>
+        <li><strong>The decision</strong>, a colour-coded recommendation, confidence, and rationale.</li>
+        <li><strong>Key signals</strong>, every piece of evidence the agent considered, expandable.</li>
+        <li><strong>Raw JSON export</strong>, a machine-readable copy for the audit record.</li>
+      </ul>
+      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+        <span class="badge" style="background:var(--green-soft);color:var(--green)">Continue</span>
+        <span class="badge" style="background:var(--gold-soft);color:var(--gold)">Review</span>
+        <span class="badge" style="background:var(--red-soft);color:var(--red)">No-Go</span>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:14px">The reviewer stays in control: the agent produces a <em>first-pass</em> position with its reasoning exposed, and can be overridden.</p>
+    </div>
+  </div>
+</section>
+
+<!-- KEY QUESTIONS -->
+<section id="questions" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Key questions, answered</div>
+    <h2>The decisions behind the design.</h2>
+    <p class="lead" style="max-width:720px">Three questions any reviewer should ask, and exactly how this system answers them today.</p>
+  </div>
+
+  <div class="reveal" style="margin-top:22px" id="qList">
+
+    <div class="tool open">
+      <button><span class="dot" style="background:var(--red)"></span><span class="name">How was the guardrail chosen, and how was the threshold set?</span><span class="chev">&rsaquo;</span></button>
+      <div class="body">
+        <p class="muted">The brief requires at least one <em>hard financial</em> guardrail, but the data has no true financial fields, so we proxy financial distress with two observable, unambiguous signals:</p>
+        <ul class="muted" style="padding-left:18px;margin:0">
+          <li><strong>Commercial inactivity.</strong> Zero product sales <em>alone</em> flags <span class="hl">~59% of the population</span>, far too broad. Pairing it with <strong>two or fewer current clients</strong> narrows it to <strong>~35%</strong> of genuinely inactive firms. That is intentionally conservative for a first-pass filter (No-Go means "needs deeper review before proceeding", not a final rejection), and the client floor is a <strong>tunable policy parameter</strong> we would calibrate against realized defaults with analysts.</li>
+          <li><strong>Adverse recorded status.</strong> <em>Out of Business</em>, <em>Not Making New Products</em>, and <em>Reducing Activity</em> are terminal or declining, an unambiguous stop regardless of traction.</li>
+        </ul>
+        <p class="muted" style="margin:12px 0 0">Both rules are deterministic and re-applied in code <em>after</em> the model, so they cannot be argued past, and the threshold was chosen empirically from the population distribution, not guessed.</p>
+      </div>
+    </div>
+
+    <div class="tool">
+      <button><span class="dot" style="background:var(--accent)"></span><span class="name">How would you evaluate good decisions at scale?</span><span class="chev">&rsaquo;</span></button>
+      <div class="body">
+        <p class="muted">Today every change is gated by a reproducible <strong>golden-set regression harness</strong>: class-balanced macro-F1, guardrail compliance, confidence agreement, tool completeness, and schema validity. To trust that at scale:</p>
+        <ul class="muted" style="padding-left:18px;margin:0">
+          <li><strong>Grow and stratify</strong> the golden set across sectors, sizes, statuses, and edge cases so the benchmark reflects the real population.</li>
+          <li><strong>Blind analyst audits</strong> of a stratified sample of live decisions, precision and recall per class, with extra weight on <em>No-Go</em> and <em>Review</em>.</li>
+          <li><strong>Inter-rater agreement</strong> to validate the label standard itself (the current ceiling is honest label noise).</li>
+          <li><strong>Backtest against realized outcomes</strong> once repayment or default data exists, the true ground truth, via calibration curves and decision-to-outcome lift.</li>
+          <li><strong>Champion and challenger, or shadow mode</strong> before any prompt or model change ships, plus cost and latency per decision.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tool">
+      <button><span class="dot" style="background:var(--gold)"></span><span class="name">What would you monitor in production for drift or eroding trust?</span><span class="chev">&rsaquo;</span></button>
+      <div class="body">
+        <p class="muted">Four families of signal, each with an alert threshold and a periodic golden-set canary re-run:</p>
+        <ul class="muted" style="padding-left:18px;margin:0">
+          <li><strong>Output drift</strong>, the decision mix (Continue, Review, No-Go share), the confidence distribution, and the guardrail trigger rate versus baseline.</li>
+          <li><strong>Input drift</strong>, feature distributions (sales, clients, status mix, and especially <em>missingness rates</em>) versus the evaluation population, via population-stability or KS tests.</li>
+          <li><strong>Integrity</strong>, schema-validity failure rate, tool-completeness rate (did it actually gather evidence?), rationale-grounding spot checks, and error, latency, and cost.</li>
+          <li><strong>Human feedback</strong>, the analyst <em>override rate and direction</em>: a rising override rate is the earliest signal of eroding trust, and each override becomes new labelled data.</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap" class="wrap">
+  <div class="reveal">
+    <div class="eyebrow">Roadmap</div>
+    <h2>Where it goes next.</h2>
+  </div>
+  <div class="grid g3 reveal" style="margin-top:12px">
+    <div class="card"><h3>Deterministic confidence</h3><p class="muted" style="margin:0">For guardrail cases, derive confidence from rule severity in code, removing the last source of miscalibration.</p></div>
+    <div class="card"><h3>Analyst-calibrated thresholds</h3><p class="muted" style="margin:0">Tune the guardrail cut-offs against realized defaults so the ~36% hard-stop rate reflects true risk, not a placeholder.</p></div>
+    <div class="card"><h3>Real financial signals</h3><p class="muted" style="margin:0">When revenue, cash-flow, or repayment data arrives, add them as new tools; the contract and eval harness already support it.</p></div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <p style="margin:0">Credit Assessment Agent, technical overview. Generated for internal leadership review.
+  All figures are from the project's reproducible evaluation harness on a 15-case golden set.</p>
+</footer>
+
+<script>
+/* --------------------------------------------------------------------------
+   Interactivity: scroll progress, active-nav, reveal-on-scroll, graph node
+   detail, tool accordion, metric toggle + animated bars, confusion matrix,
+   and the streaming trace. Vanilla JS, no dependencies.
+-------------------------------------------------------------------------- */
+const progress = document.getElementById('progress');
+addEventListener('scroll', () => {
+  const h = document.documentElement;
+  progress.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+});
+
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+}, {threshold:.15});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+const navLinks = [...document.querySelectorAll('nav a')];
+const sections = navLinks.map(a => document.querySelector(a.getAttribute('href')));
+const navIO = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting){
+      navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  });
+}, {rootMargin:'-45% 0px -50% 0px'});
+sections.forEach(s => s && navIO.observe(s));
+
+const nodeCopy = {
+  input: "<h3 style='margin-top:0'>Company profile</h3><p class='muted' style='margin:0'>The 15 permitted source fields are validated into a typed object at the boundary. Missing values become explicit unknowns, so the agent never sees raw nulls or invents values.</p>",
+  reason: "<h3 style='margin-top:0'>Reasoning, the ReAct loop</h3><p class='muted' style='margin:0'>The model repeatedly <b>reasons</b>, calls a <b>tool</b>, and <b>observes</b> the result, building its evidence before committing to a structured decision. It is instructed to gather signals first and to treat missing data as uncertainty.</p>",
+  guard: "<h3 style='margin-top:0'>Hard guardrail</h3><p class='muted' style='margin:0'>A deterministic check re-runs after the model. If a hard-stop rule matches, the verdict is forced to <b>No-Go</b> and the model's original proposal is recorded for audit. It runs on every case.</p>",
+  out: "<h3 style='margin-top:0'>Final decision</h3><p class='muted' style='margin:0'>A single typed result: <b>recommendation</b> (Continue, Review, No-Go), <b>confidence</b> (low, medium, high), and a 2 to 4 sentence <b>rationale</b> naming the decisive signals and gaps.</p>"
+};
+const nodeDetail = document.getElementById('nodeDetail');
+const nodes = document.querySelectorAll('.node');
+function selectNode(key){
+  nodes.forEach(n => n.classList.toggle('active', n.dataset.node === key));
+  nodeDetail.innerHTML = nodeCopy[key];
+}
+nodes.forEach(n => n.addEventListener('click', () => selectNode(n.dataset.node)));
+selectNode('reason');
+
+document.querySelectorAll('.tool button').forEach(btn => {
+  btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+});
+
+const AGENTS = {
+  "Baseline":     {accuracy:0.733, macro_f1:0.528, guardrail:0.533, confidence:0.400, tools:null},
+  "LangGraph":    {accuracy:0.733, macro_f1:0.644, guardrail:1.000, confidence:0.333, tools:1.000},
+  "LangGraph v2": {accuracy:0.733, macro_f1:0.644, guardrail:1.000, confidence:0.467, tools:1.000}
+};
+const METRICS = [
+  ["Final accuracy","accuracy","var(--accent)"],
+  ["Decision balance (macro-F1)","macro_f1","var(--accent)"],
+  ["Guardrail compliance","guardrail","var(--green)"],
+  ["Confidence agreement","confidence","var(--gold)"],
+  ["Tool completeness","tools","var(--muted)"]
+];
+const barsEl = document.getElementById('bars');
+function renderBars(agent){
+  const d = AGENTS[agent];
+  barsEl.innerHTML = METRICS.map(([label,key,color]) => {
+    const v = d[key];
+    const pct = v === null ? 0 : Math.round(v*100);
+    const val = v === null ? 'n/a' : v.toFixed(3);
+    return `<div class="bar-row">
+      <div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="bar-fill" data-pct="${pct}" style="background:${color}"></div></div>
+      <div class="bar-val">${val}</div>
+    </div>`;
+  }).join('');
+  requestAnimationFrame(() => {
+    barsEl.querySelectorAll('.bar-fill').forEach(f => { f.style.width = f.dataset.pct + '%'; });
+  });
+}
+const toggle = document.getElementById('agentToggle');
+toggle.addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if(!btn) return;
+  toggle.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  renderBars(btn.dataset.agent);
+});
+const evalIO = new IntersectionObserver((entries) => {
+  if(entries[0].isIntersecting){ renderBars('LangGraph v2'); evalIO.disconnect(); }
+}, {threshold:.2});
+evalIO.observe(document.getElementById('evaluation'));
+
+// confusion matrix (v2): rows expected [low,medium,high], cols said [low,medium,high]
+const CM = [[2,1,3],[2,1,2],[0,0,4]];
+const labels = ["low","medium","high"];
+const cmEl = document.getElementById('cm');
+const maxCell = 4;
+function shade(v){ const t = v / maxCell; const light = 93 - t*56; return `hsl(140 34% ${light}%)`; }
+let html = `<div class="h"></div>` + labels.map(l => `<div class="h">said ${l}</div>`).join('');
+for(let i=0;i<3;i++){
+  html += `<div class="h" style="align-self:center">exp ${labels[i]}</div>`;
+  for(let j=0;j<3;j++){
+    const v = CM[i][j];
+    const danger = (i===0 && j===2) ? ' danger' : '';
+    const diag = i===j;
+    html += `<div class="cell${danger}" title="expected ${labels[i]}, said ${labels[j]}: ${v} case(s)"
+                 style="background:${v===0?'#ece1d0':shade(v)};color:${v> (maxCell/2)?'#fff':(v===0?'#b9ac97':'#26231f')};${diag?'box-shadow:inset 0 0 0 2px rgba(30,77,47,.55)':''}">${v}</div>`;
+  }
+}
+cmEl.innerHTML = html;
+
+const traceEl = document.getElementById('trace');
+const traceIO = new IntersectionObserver((entries) => {
+  if(entries[0].isIntersecting){
+    traceEl.querySelectorAll('.ln').forEach((ln,i) => setTimeout(() => ln.style.opacity=1, 120*i) );
+    traceEl.classList.add('in');
+    traceIO.disconnect();
+  }
+}, {threshold:.3});
+traceIO.observe(traceEl);
+</script>
+</body>
+</html>
